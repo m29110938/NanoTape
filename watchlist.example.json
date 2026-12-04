@@ -1,0 +1,22 @@
+[
+  {
+    "market": "TW",
+    "code": "tse_t00.tw",
+    "name": "加權指數",
+    "history_ticker": "^TWII"
+  },
+  {
+    "market": "TW",
+    "code": "tse_0050.tw",
+    "name": "元大台灣50",
+    "history_ticker": "0050.TW"
+  },
+  {
+    "market": "TW",
+    "code": "tse_00685L.tw",
+    "name": "群益臺灣加權正2",
+    "history_ticker": "00685L.TW",
+    "benchmark": "tse_t00.tw",
+    "show_nav": true
+  }
+]

@@ -1,0 +1,19 @@
+{
+  "theme": "dark_glass",
+  "color_mode": "asian",
+  "always_on_top": true,
+  "join_all_spaces": true,
+  "opacity": 1.0,
+  "background_tint": 0.45,
+  "corner": "top-right",
+  "window": {
+    "x": null,
+    "top": null
+  },
+  "fast_interval_sec": 5,
+  "slow_interval_sec": 900,
+  "history_interval_sec": 3600,
+  "trend_days": 5,
+  "show_trend": true,
+  "show_change": true
+}
