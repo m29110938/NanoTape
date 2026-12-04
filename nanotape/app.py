@@ -7,12 +7,14 @@ import time
 
 import objc
 from AppKit import (
-    NSApp, NSAttributedString, NSFont, NSFontAttributeName, NSMenu, NSMenuItem,
+    NSAlert, NSApp, NSAttributedString, NSFont, NSFontAttributeName, NSMenu, NSMenuItem,
+    NSWorkspace,
 )
+from Foundation import NSURL
 from Foundation import NSObject, NSRunLoop, NSRunLoopCommonModes, NSTimer
 from PyObjCTools import AppHelper
 
-from . import APP_NAME, metrics, theme
+from . import APP_NAME, metrics, theme, updater
 from .config import load_config, load_watchlist, save_config, watchlist_mtime
 from .scheduler import any_market_open, refresh_interval
 from .service import DataService
@@ -41,6 +43,7 @@ class AppController(NSObject):
         self._next_hist = 0.0
         self._next_intraday = 0.0
         self.editor = None
+        self._update_busy = False
         self.menu = self._build_menu()
         self.panel = FloatingPanel(self.cfg, self.menu, self)
         self.panel.render(self._snapshot(), self.cfg["color_mode"])
@@ -200,6 +203,8 @@ class AppController(NSObject):
         menu.addItem_(self.color_item)
         menu.addItem_(NSMenuItem.separatorItem())
         menu.addItem_(self._item("編輯觀察清單…", "editWatchlist:"))
+        self.update_item = self._item("檢查更新…", "checkUpdate:")
+        menu.addItem_(self.update_item)
         menu.addItem_(NSMenuItem.separatorItem())
         menu.addItem_(self._item(f"退出 {APP_NAME}", "quitApp:"))
         self._sync_menu()
@@ -283,6 +288,81 @@ class AppController(NSObject):
     def _watchlist_edited(self):
         self._wl_mtime = watchlist_mtime()
         self._reload_watchlist()
+
+    # ---- 更新 ----
+    def checkUpdate_(self, sender):
+        if self._update_busy:
+            return
+        self._set_update_busy("檢查更新中…")
+
+        def work():
+            try:
+                res = updater.check()
+            except Exception as exc:
+                res = exc
+            AppHelper.callAfter(self._update_checked, res)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    @objc.python_method
+    def _set_update_busy(self, title=None):
+        self._update_busy = title is not None
+        self.update_item.setTitle_(title or "檢查更新…")
+        self.update_item.setEnabled_(title is None)
+
+    @objc.python_method
+    def _alert(self, title, text, buttons=("好",)):
+        if NSApp.respondsToSelector_("activate"):
+            NSApp.activate()
+        else:
+            NSApp.activateIgnoringOtherApps_(True)
+        alert = NSAlert.alloc().init()
+        alert.setMessageText_(title)
+        alert.setInformativeText_(text)
+        for b in buttons:
+            alert.addButtonWithTitle_(b)
+        return alert.runModal() - 1000   # 0 = 第一顆按鈕
+
+    @objc.python_method
+    def _update_checked(self, res):
+        self._set_update_busy()
+        if isinstance(res, Exception):
+            log.warning("update check failed: %s", res)
+            self._alert("無法檢查更新", str(res))
+            return
+        if not res.available:
+            self._alert("已是最新版本", f"{APP_NAME} {res.current}")
+            return
+        if not updater.FROZEN or res.can_install:
+            if self._alert(f"有新版本 {res.latest}", f"目前版本 {res.current}",
+                           ("更新並重新開啟", "稍後")) != 0:
+                return
+            self._set_update_busy("下載更新中…")
+
+            def work():
+                try:
+                    out = ("ok", updater.prepare(res))
+                except Exception as exc:
+                    out = ("error", exc)
+                AppHelper.callAfter(self._update_prepared, out)
+
+            threading.Thread(target=work, daemon=True).start()
+            return
+        if self._alert(f"有新版本 {res.latest}", f"目前版本 {res.current}",
+                       ("前往下載", "稍後")) == 0:
+            NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(res.page_url))
+
+    @objc.python_method
+    def _update_prepared(self, out):
+        kind, val = out
+        if kind == "error":
+            self._set_update_busy()
+            log.warning("update failed: %s", val)
+            self._alert("更新失敗", str(val))
+            return
+        log.info("update staged, relaunching")
+        updater.relaunch(val)
+        self.quitApp_(None)
 
     def quitApp_(self, sender):
         self._save()

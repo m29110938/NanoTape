@@ -22,6 +22,10 @@ python3 -m venv .venv
 - 沒有 Developer ID 簽章／公證，下載後第一次開會被 Gatekeeper 擋（README 有說明解法）。
 - 架構跟著打包用的 Python（目前 arm64）；Intel 版要在 x86_64 Python 上另外打包。
 - icon 由 `tools/make_icon.py` 以 AppKit 向量繪製，`iconutil` 打包成 `.icns`。
+- 右鍵「檢查更新…」（`nanotape/updater.py`）：
+  - .app：查 GitHub `releases/latest`，tag 版本號 > `__version__` 且有本機架構的 `NanoTape-<版本>-<架構>.dmg` → 下載、驗證大小、`hdiutil attach` 後 `ditto` 到 `NanoTape.app.new`、核對 Info.plist 版本與 `codesign --verify`；再起一支 shell 等本程式結束後換檔並 `open`。App 所在資料夾不可寫入（如 Gatekeeper 隔離執行）或沒有本機架構 dmg → 改開 Release 下載頁。
+  - 原始碼執行：`git fetch` 比對 upstream，有新 commit 就 `git pull --ff-only` 後重開 `main.py`。
+  - 發新版：改 `nanotape/__version__` → 打包 → `gh release create v<版本>` 附上 dmg（檔名架構後綴要對）。
 - 單一執行個體：`main.py` 對資料夾內 `cache/nanotape.lock` 取 `flock`，已在執行就直接結束。
 
 ### 使用者資料位置（`nanotape/config.py::_data_dir`）
@@ -56,6 +60,7 @@ nanotape/
   service.py               資料管線：呼叫 provider → 計算指標 → 產生 RowModel 快照（背景執行緒）
   theme.py                 主題 Palette（light / dark / light_glass / dark_glass）+ 漲跌色（asian / western）
   search.py                全標的清單快取（cache/universe_<市場>.json，24 小時）+ 模糊搜尋
+  updater.py               檢查更新（GitHub Release / git pull）、下載替換、重新開啟
   app.py                   AppController：NSTimer、背景執行緒派工、右鍵選單動作
   ui/panel.py              NSPanel + NSVisualEffectView + 圓角遮罩 + 深色底層 + 拖曳記憶
   ui/row_view.py           單列卡片 Custom NSView 繪製（左／中／右三欄）

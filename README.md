@@ -42,6 +42,7 @@
 | 移動位置 | 直接拖曳面板（位置會記住） |
 | 所有設定 | 面板上按右鍵 |
 | 編輯觀察清單 | 右鍵 →「編輯觀察清單…」 |
+| 更新為最新版 | 右鍵 →「檢查更新…」，有新版會自動下載、替換並重新開啟 |
 | 結束 | 右鍵 →「退出 NanoTape」 |
 
 設定與觀察清單存在 `~/Library/Application Support/NanoTape/`（`config.json`、`watchlist.json`），也可以直接編輯，存檔後立即生效。執行紀錄在 `~/Library/Logs/NanoTape.log`。
